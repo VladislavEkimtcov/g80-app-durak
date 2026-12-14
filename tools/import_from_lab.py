@@ -8,7 +8,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-MONOREPO = Path("~/g80_retromod")
+MONOREPO = Path(os.environ.get("G80_LAB", str(Path.home() / "g80_retromod")))
 TAG = "pre-split"
 TARGET_REPO = Path(__file__).resolve().parent.parent
 DEFAULT_REPO = "g80-app-durak"
@@ -41,9 +41,12 @@ def load_tree_modes() -> dict[str, str]:
     return modes
 
 
-def load_move_map(target_col: str) -> list[tuple[str, str]]:
-    """Parse MOVE_MAP.tsv from pre-split tag and return (src, dst) for target_col."""
-    raw = git_show(f"{TAG}:split/MOVE_MAP.tsv").decode("utf-8")
+def load_move_map(target_col: str, map_path: Path | None = None) -> list[tuple[str, str]]:
+    """Parse MOVE_MAP.tsv (from map_path or pre-split tag) and return (src, dst) for target_col."""
+    if map_path is not None:
+        raw = map_path.read_text(encoding="utf-8")
+    else:
+        raw = git_show(f"{TAG}:split/MOVE_MAP.tsv").decode("utf-8")
     rows: list[tuple[str, str]] = []
     for line in raw.splitlines():
         if not line or line.startswith("#"):
@@ -127,9 +130,13 @@ def main() -> int:
     parser.add_argument("--repo", default=DEFAULT_REPO, help=f"Target repo column in MOVE_MAP.tsv (default: {DEFAULT_REPO}).")
     parser.add_argument("--check", action="store_true", help="Only verify files against pre-split.")
     parser.add_argument("--force", action="store_true", help="Overwrite existing files with different bytes.")
+    parser.add_argument("--map", type=Path, default=None, help="Read MOVE_MAP.tsv from PATH instead of pre-split:split/MOVE_MAP.tsv.")
+    parser.add_argument("--new-only", action="store_true", help="Copy only rows whose destination does not exist yet.")
     args = parser.parse_args()
 
-    rows = load_move_map(args.repo)
+    rows = load_move_map(args.repo, map_path=args.map)
+    if args.new_only:
+        rows = [(src, dst) for src, dst in rows if not (TARGET_REPO / dst).exists()]
     modes = load_tree_modes()
 
     if args.check:
