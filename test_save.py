@@ -2,7 +2,7 @@
 """save.txt compatibility: the C reader/writer (test_durak stats <file>) against durak.py's own
 DurakApp.load_stats / save_stats (games/durak/durak.py, imported unchanged; no GTK needed).
 
-    python3 apps/durak/test_save.py <path to test_durak>
+    python3 test_save.py [path to test_durak]
 """
 import os
 import subprocess
@@ -11,8 +11,8 @@ import tempfile
 import types
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-REPO = os.path.dirname(os.path.dirname(HERE))
-sys.path.insert(0, os.path.join(REPO, 'games', 'durak'))
+G80_LAB = os.environ.get('G80_LAB', '~/g80_retromod')
+sys.path.insert(0, os.path.join(G80_LAB, 'games', 'durak'))
 sys.dont_write_bytecode = True
 import durak  # noqa: E402  (gtk/cairo are optional at import)
 
@@ -46,7 +46,7 @@ def py_stats(text):
 
 
 def main():
-    cli = sys.argv[1]
+    cli = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, 'build', 'host', 'durak', 'test_durak')
     bad = 0
     for text in CASES:
         path, st, written = py_stats(text)

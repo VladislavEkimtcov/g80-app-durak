@@ -1,12 +1,11 @@
 #!/usr/bin/env bash
 # test.sh — host tests of the Durak app (spec 50 §2). Exit 0 = all pass.
-#   apps/durak/test.sh           unit tests, save.txt vs durak.py, 10,000-game differential test, AI timings,
-#                                headless screens (apps/build/host/durak/screens/)
-#   apps/durak/test.sh --quick   the same with a 500-game differential test
+#   ./test.sh                unit tests, save.txt vs durak.py, 10,000-game differential test, AI timings,
+#                            headless screens (build/host/durak/screens/)
+#   ./test.sh --quick        the same with a 500-game differential test
 set -euo pipefail
 D="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-APPS="$(dirname "$D")"
-B="$APPS/build/host/durak"
+B="$D/build/host/durak"
 G80_FW_DIR="${G80_FW_DIR:-$HOME/Downloads/NaU/2017_G80_9_2_in_touch_USA_unpacked}"
 export G80_FONT_DIR="${G80_FONT_DIR:-$G80_FW_DIR/rootfs/usr/share/fonts}"
 QUICK=""; [ "${1:-}" = "--quick" ] && QUICK="--quick"

@@ -1,20 +1,20 @@
 #!/usr/bin/env bash
 # build.sh — Durak app (spec 50 §2).
-#   apps/durak/build.sh          target: apps/build/durak/{app.json,bin/durak,data/icon.png} (i686, xlink + symcheck)
-#                                        + apps/build/durak_tools/durakcli (target engine CLI for timing on the unit)
-#   apps/durak/build.sh host     host:   apps/build/host/durak/{durak,durakcli,test_durak} (ASan/UBSan)
+#   ./build.sh               target: build/durak/{app.json,bin/durak,data/icon.png} (i686, xlink + symcheck)
+#                                    + build/durak_tools/durakcli (target engine CLI for timing on the unit)
+#   ./build.sh host          host:   build/host/durak/{durak,durakcli,test_durak} (ASan/UBSan)
 set -euo pipefail
 D="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-APPS="$(dirname "$D")"
-# shellcheck source=../tools/toolchain.sh
-source "$APPS/tools/toolchain.sh"
-SDK="$APPS/sdk"
+G80_PLATFORM="${G80_PLATFORM:-$D/../g80-platform}"
+# shellcheck source=../g80-platform/tools/toolchain.sh
+source "$G80_PLATFORM/tools/toolchain.sh"
+SDK="$G80_PLATFORM/sdk/c"
 APP_SRCS=(durakapp cards durak_engine durak_save)
 what="${1:-target}"
 
 build_target() {
-    local out="$APPS/build/durak" tools="$APPS/build/durak_tools" objs=() s
-    [ -f "$APPS/build/sdk/libg80app.a" ] || "$SDK/build.sh" target
+    local out="$D/build/durak" tools="$D/build/durak_tools" objs=() s
+    [ -f "$G80_PLATFORM/build/sdk/libg80app.a" ] || "$G80_PLATFORM/build.sh"
     mkdir -p "$out/obj" "$out/bin" "$out/data" "$tools"
     for s in "${APP_SRCS[@]}" durakcli; do
         xcc -c "$D/$s.c" -I"$D" $("$SDK/flags.sh" target-cflags) -o "$out/obj/$s.o"
@@ -33,8 +33,8 @@ build_target() {
 }
 
 build_host() {
-    local out="$APPS/build/host/durak" srcs=() s
-    [ -f "$APPS/build/host/sdk/libg80app.a" ] || "$SDK/build.sh" host
+    local out="$D/build/host/durak" srcs=() s
+    [ -f "$G80_PLATFORM/build/host/sdk/libg80app.a" ] || "$G80_PLATFORM/build.sh"
     mkdir -p "$out"
     for s in "${APP_SRCS[@]}"; do srcs+=("$D/$s.c"); done
     # shellcheck disable=SC2046

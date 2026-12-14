@@ -1,7 +1,7 @@
 /* durakcli.c — command-line driver of the C Durak engine, for the differential test and benchmarks.
  *
  *   durakcli trace <first_seed> <count>   AI-vs-AI games as selftest() plays them; one text trace per game
- *                                         (format below, produced identically by apps/durak/test_diff.py)
+ *                                         (format below, produced identically by test_diff.py)
  *   durakcli selftest                     the scenarios of durak_engine.selftest() in C
  *   durakcli bench <first_seed> <count>   AI decide_move timings (mean / max / p99 in microseconds)
  *

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Durak launcher icon: two fanned cards, white line art on a transparent 140x140 PNG (spec 50 section 2).
 
-    python3 apps/durak/make_icon.py <out.png>
+    python3 make_icon.py <out.png>
 
 Drawn with Pillow at 4x and downsampled (anti-aliasing). Deterministic output.
 """

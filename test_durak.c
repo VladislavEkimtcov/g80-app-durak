@@ -1,4 +1,4 @@
-/* test_durak.c — host unit tests of durak_engine.c and durak_save.c (run by apps/durak/test.sh).
+/* test_durak.c — host unit tests of durak_engine.c and durak_save.c (run by test.sh).
  *
  *   test_durak                 run all unit tests (exit 0 = pass)
  *   test_durak stats <file>    print dk_stats_parse(file) as "wins losses draws" (starting from 0 0 0),

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Differential test: the C Durak engine (apps/durak/durakcli) against the Python oracle
+"""Differential test: the C Durak engine (durakcli) against the Python oracle
 (games/durak/durak_engine.py, imported unchanged).
 
-    python3 apps/durak/test_diff.py [--quick] [--games N] [--first SEED] [--cli PATH]
+    python3 test_diff.py [--quick] [--games N] [--first SEED] [--cli PATH]
 
 For every seeded AI-vs-AI game (both seats DurakAI, played exactly as durak_engine.selftest() plays its
 matches) the deal, every move (who, what, card, pair, accepted), the full state after the move, the status
@@ -17,8 +17,8 @@ import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-REPO = os.path.dirname(os.path.dirname(HERE))
-sys.path.insert(0, os.path.join(REPO, 'games', 'durak'))
+G80_LAB = os.environ.get('G80_LAB', '~/g80_retromod')
+sys.path.insert(0, os.path.join(G80_LAB, 'games', 'durak'))
 sys.dont_write_bytecode = True
 
 import durak_engine as de  # noqa: E402  (the oracle)
@@ -95,7 +95,7 @@ def main():
     ap.add_argument('--quick', action='store_true', help='500 games')
     ap.add_argument('--games', type=int, default=10000)
     ap.add_argument('--first', type=int, default=1)
-    ap.add_argument('--cli', default=os.path.join(REPO, 'apps', 'build', 'host', 'durak', 'durakcli'))
+    ap.add_argument('--cli', default=os.path.join(HERE, 'build', 'host', 'durak', 'durakcli'))
     a = ap.parse_args()
     n = 500 if a.quick else a.games
 

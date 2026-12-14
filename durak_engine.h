@@ -3,7 +3,7 @@
  * The Python file is the oracle: every function here mirrors the method of the same name there, including
  * list order (hands, table, deck), first-minimum tie breaking of min(), and the use of the random stream
  * (only make_deck() draws from it: one random.shuffle of the 36 cards per start_game()).
- * apps/durak/test_diff.py plays 10,000 seeded AI-vs-AI games in both and compares every move.
+ * test_diff.py plays 10,000 seeded AI-vs-AI games in both and compares every move.
  *
  * Cards are bytes 0..35: suit_index * 9 + rank_index, with SUITS = S H D C (the order make_deck() builds
  * the deck in) and ranks 6 7 8 9 10 J Q K A; value = rank_index + 6. DK_NOCARD = no card.
