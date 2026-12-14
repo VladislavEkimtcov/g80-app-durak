@@ -22,3 +22,19 @@ If `g80-platform/build/sdk/libg80app.a` (or `build/host/sdk/libg80app.a`) is mis
 python3 test_diff.py     # differential test against the Python oracle in oracle/
 python3 test_save.py     # save.txt compatibility against the Python oracle
 ```
+
+## Releasing
+
+1. Bump [`VERSION`](VERSION) to `X.Y.Z`, commit, tag `vX.Y.Z`, and push the tag:
+
+   ```bash
+   git tag vX.Y.Z
+   git push origin main vX.Y.Z
+   ```
+
+   The release workflow checks that the tag equals `v$(cat VERSION)`, runs `./test.sh` and `./package.sh`, and attaches `dist/durak-X.Y.Z.g80pkg` to the GitHub Release.
+2. List the release in `g80-source` with:
+
+   ```bash
+   tools/g80source.py add <Release asset URL>
+   ```
