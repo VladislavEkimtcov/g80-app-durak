@@ -19,6 +19,6 @@ If `g80-platform/build/sdk/libg80app.a` (or `build/host/sdk/libg80app.a`) is mis
 ```bash
 ./test.sh                # unit tests, save.txt parity, 10,000-game differential test, AI timings, headless screens
 ./test.sh --quick        # same with a 500-game differential test
-python3 test_diff.py     # differential test against the Python oracle in g80-lab (set G80_LAB if needed)
+python3 test_diff.py     # differential test against the Python oracle in oracle/
 python3 test_save.py     # save.txt compatibility against the Python oracle
 ```

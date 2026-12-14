@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Differential test: the C Durak engine (durakcli) against the Python oracle
-(games/durak/durak_engine.py, imported unchanged).
+(oracle/durak_engine.py, imported unchanged).
 
     python3 test_diff.py [--quick] [--games N] [--first SEED] [--cli PATH]
 
@@ -17,8 +17,8 @@ import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-G80_LAB = os.environ.get('G80_LAB', '~/g80_retromod')
-sys.path.insert(0, os.path.join(G80_LAB, 'games', 'durak'))
+ORACLE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'oracle')
+sys.path.insert(0, ORACLE)
 sys.dont_write_bytecode = True
 
 import durak_engine as de  # noqa: E402  (the oracle)

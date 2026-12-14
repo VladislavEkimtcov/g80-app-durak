@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """save.txt compatibility: the C reader/writer (test_durak stats <file>) against durak.py's own
-DurakApp.load_stats / save_stats (games/durak/durak.py, imported unchanged; no GTK needed).
+DurakApp.load_stats / save_stats (oracle/durak.py, imported unchanged; no GTK needed).
 
     python3 test_save.py [path to test_durak]
 """
@@ -11,8 +11,8 @@ import tempfile
 import types
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-G80_LAB = os.environ.get('G80_LAB', '~/g80_retromod')
-sys.path.insert(0, os.path.join(G80_LAB, 'games', 'durak'))
+ORACLE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'oracle')
+sys.path.insert(0, ORACLE)
 sys.dont_write_bytecode = True
 import durak  # noqa: E402  (gtk/cairo are optional at import)
 
