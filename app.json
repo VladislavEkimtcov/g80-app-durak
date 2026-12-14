@@ -1,0 +1,2 @@
+{"id":"durak","name":"Durak","exec":"bin/durak","icon":"data/icon.png",
+ "protocol":"g80app/1","min_free_mb":16,"order":20,"lang":["en","ru"]}
