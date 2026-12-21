@@ -28,6 +28,7 @@
 #include <unistd.h>
 
 #include "g80app.h"
+#include "g80_safety.h"
 #include "durak_engine.h"
 #include "durak_save.h"
 #include "cards.h"
@@ -109,10 +110,40 @@ typedef struct durak_app {
     unsigned bot_ms;
     int counted;              /* this game's result is already in the record */
     int ptr_down, dragged;
+    g80_safety safety;
     char title[64];
 } durak_app;
 
 static const char *S(const durak_app *d, int id) { return strcmp(d->lang, "ru") == 0 ? STR_RU[id] : STR_EN[id]; }
+
+static g80_safety_style durak_safety_style(const durak_app *d)
+{
+    g80_safety_style st = g80_safety_style_dark();
+    /* Match Durak's green felt + warm gold trim aesthetic */
+    st.scrim       = 0x051009e2u;
+    st.card_bg     = 0x0c2114ffu;
+    st.card_border = 0xe6bf59d8u;
+    st.badge_bg    = 0x33270bffu;
+    st.badge_text  = 0xffd166ffu;
+    st.accent      = 0xf5b841ffu;
+    st.title_col   = 0xfff8e7ffu;
+    st.body_col    = 0xd8e5dbffu;
+    st.hint_col    = 0x9bb3a1ffu;
+    st.btn_fill    = 0x1e7d38ffu;
+    st.btn_pressed = 0x145726ffu;
+    st.btn_text    = 0xffffffffu;
+    st.btn_focus   = 0xffd166ffu;
+    if (strcmp(d->lang, "ru") == 0) {
+        st.badge_not_parked = "НЕ В РЕЖИМЕ P";
+        st.badge_unknown    = "СТАТУС ПАРКОВКИ НЕИЗВЕСТЕН";
+        st.title            = "Предупреждение";
+        st.body             = "Не используйте игру за рулём, пока автомобиль не в режиме Park (P). "
+                              "Переведите коробку в P или подтвердите, что вы пассажир.";
+        st.btn_label        = "Я пассажир";
+        st.hint             = "PUSH или касание — продолжить   \xc2\xb7   BACK — выход";
+    }
+    return st;
+}
 
 /* ---------------------------------------------------------------- persistence */
 
@@ -286,6 +317,8 @@ static void select_card(durak_app *d, int delta)
 static void toggle_lang(durak_app *d)
 {
     snprintf(d->lang, sizeof d->lang, "%s", strcmp(d->lang, "ru") == 0 ? "en" : "ru");
+    g80_safety_style st = durak_safety_style(d);
+    g80_safety_set_style(&d->safety, &st);
     d->title[0] = 0;
     update_title(d);
     g80_redraw(d->a);
@@ -342,6 +375,10 @@ static int in_rect(int x, int y, double rx, double ry, double rw, double rh)
 static void on_key(g80_app *a, g80_key key, g80_keystate st, int n, void *ud)
 {
     durak_app *d = ud;
+    if (g80_safety_on_key(&d->safety, key, st, n)) {
+        if (!g80_safety_is_blocking(&d->safety)) schedule_bot(d);
+        return;
+    }
     if (st != G80_PRESS) {
         if (key == G80_KEY_BACK) { /* nothing: BACK is answered on press */ }
         return;
@@ -376,6 +413,7 @@ static void on_pointer(g80_app *a, g80_ptr kind, int x, int y, void *ud)
 {
     durak_app *d = ud;
     int i;
+    if (g80_safety_on_pointer(&d->safety, kind, x, y)) return;
     if (kind == G80_PTR_DOWN) { d->ptr_down = 1; d->dragged = 0; return; }
     if (kind == G80_PTR_UP) { d->ptr_down = 0; return; }
     if (!d->ptr_down || d->menu) return;
@@ -387,6 +425,10 @@ static void on_tap(g80_app *a, int x, int y, void *ud)
 {
     durak_app *d = ud;
     int i;
+    if (g80_safety_on_tap(&d->safety, x, y)) {
+        if (!g80_safety_is_blocking(&d->safety)) schedule_bot(d);
+        return;
+    }
     if (d->menu) {
         if (in_rect(x, y, MOD_X, MOD_Y, MOD_W, MOD_H)) {
             for (i = 0; i < 4; i++)
@@ -765,11 +807,28 @@ static void on_draw(g80_app *a, cairo_t *cr, void *ud)
     draw_hand(d, cr);
     draw_buttons(d, cr);
     if (d->menu) draw_menu(d, cr);
+    g80_safety_draw(&d->safety, cr);
 }
 
 /* ---------------------------------------------------------------- lifecycle */
 
-static void on_fg(g80_app *a, void *ud) { durak_app *d = ud; schedule_bot(d); g80_redraw(a); }
+static void on_parked(g80_app *a, int parked, void *ud)
+{
+    durak_app *d = ud;
+    g80_safety_on_parked(&d->safety, parked);
+    if (g80_safety_is_blocking(&d->safety)) {
+        if (d->bot_timer) { g80_timer_cancel(a, d->bot_timer); d->bot_timer = 0; }
+    } else {
+        schedule_bot(d);
+    }
+}
+
+static void on_fg(g80_app *a, void *ud)
+{
+    durak_app *d = ud;
+    if (!g80_safety_is_blocking(&d->safety)) schedule_bot(d);
+    g80_redraw(a);
+}
 static void on_bg(g80_app *a, void *ud)
 {
     durak_app *d = ud;
@@ -781,6 +840,8 @@ static void on_lang(g80_app *a, const char *lang, void *ud)
 {
     durak_app *d = ud;
     snprintf(d->lang, sizeof d->lang, "%s", lang && strcmp(lang, "ru") == 0 ? "ru" : "en");
+    g80_safety_style st = durak_safety_style(d);
+    g80_safety_set_style(&d->safety, &st);
     d->title[0] = 0;
     update_title(d);
     g80_redraw(a);
@@ -796,6 +857,10 @@ int main(int argc, char **argv)
     d.a = g80_init(&argc, argv, "durak");
     if (!d.a) return 1;
     snprintf(d.lang, sizeof d.lang, "%s", strcmp(g80_lang(d.a), "ru") == 0 ? "ru" : "en");
+    {
+        g80_safety_style st = durak_safety_style(&d);
+        g80_safety_init(&d.safety, d.a, "durak", &st);
+    }
     s = getenv("G80_DURAK_BOT_MS");
     d.bot_ms = s && *s ? (unsigned)atoi(s) : 700;
     if (d.bot_ms > 10000) d.bot_ms = 10000;
@@ -810,7 +875,7 @@ int main(int argc, char **argv)
     load_all(&d);
     if (s && *s && getenv("G80_DURAK_FRESH")) { dk_game_init(&d.g, 1, atoll(s)); d.sel = 0; }
     update_title(&d);
-    schedule_bot(&d);
+    if (!g80_safety_is_blocking(&d.safety)) schedule_bot(&d);
 
     memset(&cb, 0, sizeof cb);
     cb.on_draw = on_draw;
@@ -821,5 +886,6 @@ int main(int argc, char **argv)
     cb.on_bg = on_bg;
     cb.on_quit = on_quit;
     cb.on_lang = on_lang;
+    cb.on_parked = on_parked;
     return g80_run(d.a, &cb, &d);
 }

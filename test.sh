@@ -23,8 +23,8 @@ T="$B/screens"; rm -rf "$T"; mkdir -p "$T"
 export G80_LOG_DIR="$T/log" G80_DURAK_IMPORT="$T/none"
 run() {   # run <dir> <script> [env...]
     local dir="$1" script="$2"; shift 2
-    mkdir -p "$dir"
-    env G80_HEADLESS="$dir" G80_SCRIPT="$script" G80_DATA_DIR="$T/save_${dir##*/}" "$@" "$B/durak" ||
+    mkdir -p "$dir" "$T/app_${dir##*/}"
+    env G80_PARKED=1 G80_APP_DIR="$T/app_${dir##*/}" G80_HEADLESS="$dir" G80_SCRIPT="$script" G80_DATA_DIR="$T/save_${dir##*/}" "$@" "$B/durak" ||
         fail "app exit $? in $dir"
 }
 
@@ -96,6 +96,21 @@ printf 'shot 01_new\nquit\n' > "$T/s5.txt"
 run "$T/corrupt" "$T/s5.txt"
 grep -q '^trump=' "$T/save_corrupt/game.txt" && ! grep -q 'trump=XX' "$T/save_corrupt/game.txt" ||
     fail "corrupt game.txt not replaced"
+
+# 6. safety disclaimer (not in P, EN & RU, passenger ack deposit)
+cat > "$T/s6.txt" <<'S'
+shot 01_safety_en
+lang ru
+shot 02_safety_ru
+tap 640 455
+shot 03_after_ack_ru
+key back press
+key back press
+S
+run "$T/safety" "$T/s6.txt" G80_PARKED=0 G80_DURAK_SEED=7 G80_DURAK_FRESH=1
+[ -f "$T/app_safety/passenger_ack.json" ] || fail "durak missing passenger_ack.json deposit"
+cmp -s "$T/safety/01_safety_en.png" "$T/safety/02_safety_ru.png" && fail "RU language did not update safety screen"
+cmp -s "$T/safety/02_safety_ru.png" "$T/safety/03_after_ack_ru.png" && fail "passenger tap did not dismiss durak safety screen"
 
 echo "screens: $T"
 echo "ALL DURAK TESTS PASSED"
