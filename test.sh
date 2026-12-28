@@ -51,12 +51,30 @@ key push press
 shot 08_menu_ru
 key menu press
 shot 09_table_ru
+key menu press
+shot 10_menu_key
+key back press
+shot 11_back_closes
+key menu press
+key left press
+shot 12_left_closes
+key menu press
+tap 300 300
+shot 13_tap_beside_closes
+key menu press
+tap 900 190
+shot 14_tap_language
+key menu press
 key back press
 key back press
 S
 run "$T/fresh" "$T/s1.txt" G80_DURAK_SEED=7 G80_DURAK_FRESH=1
 grep -q '^back-handled' "$T/fresh/proto.txt" || fail "BACK on the table must be handled (menu)"
-tail -1 "$T/fresh/proto.txt" | grep -q '^back-unhandled' || fail "BACK on the menu must be back-unhandled"
+tail -1 "$T/fresh/proto.txt" | grep -q '^back-unhandled' || fail "BACK on the menu BACK opened must be back-unhandled"
+[ "$(grep -c '^back-unhandled' "$T/fresh/proto.txt")" = 1 ] || fail "only BACK, BACK leaves: a menu opened with MENU is closed by BACK"
+for s in 11_back_closes 12_left_closes 13_tap_beside_closes; do cmp -s "$T/fresh/09_table_ru.png" "$T/fresh/$s.png" || fail "$s: the menu is still there"; done
+cmp -s "$T/fresh/10_menu_key.png" "$T/fresh/09_table_ru.png" && fail "MENU did not open the menu"
+cmp -s "$T/fresh/14_tap_language.png" "$T/fresh/10_menu_key.png" && fail "a tap on Language did not change it"
 grep -q '^title Ваш ход\|^title Ход бота' "$T/fresh/proto.txt" || fail "no Russian title"
 for s in 01_deal 02_bot_attacked 03_jog 04_defended 06_take 07_menu 08_menu_ru 09_table_ru; do
     [ -s "$T/fresh/$s.png" ] || fail "missing screen $s"

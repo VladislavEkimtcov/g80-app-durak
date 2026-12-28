@@ -23,8 +23,10 @@ The Python code is the **oracle** (do not edit `games/durak/`); the C port must 
    card faces drawn with cairo in the look of the screenshots (rounded white cards, red/black suit symbols,
    rank in the corners; card back pattern). Touch as in `durak.py` (tap/drag-select a card, tap the table to
    play). Jog (now real UISM keys): spin = select card in hand, `push` = play the selected card, `up` = send
-   card / accept turn end (the plan in `durak.py`'s header), `down` = take, BACK = menu; BACK on the menu =
-   `g80_back_unhandled`. `g80_set_title`: "Your turn" / "Bot's turn" / "You won" / "You lost".
+   card / accept turn end (the plan in `durak.py`'s header), `down` = take, MENU or BACK = the side
+   menu (1.2.0; g80-platform spec 20 §7.1): Resume, New Game, Language, Quit, the player's record under them. MENU, LEFT, BACK or a tap
+   beside it close it; only after a BACK that opened it does BACK leave (`g80_back_unhandled`), so BACK twice always gets out.
+   `g80_set_title`: "Your turn" / "Bot's turn" / "You won" / "You lost".
 4. Save/resume: keep the `save.txt` format of `durak.py` exactly (read and write), in `save/save.txt`
    (atomic writes). One-off import: if `save/save.txt` is missing and a card save exists at the path
    `durak.py` used on the SD card, copy it.

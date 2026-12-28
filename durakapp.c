@@ -2,14 +2,15 @@
  *
  * Port of games/durak/durak.py to the 1280x627 content area: opponent stack (top left), deck + trump
  * (top right), attack/defence banner and status line (top centre), the bout table, the player's hand,
- * TAKE (bottom left) and PASS / DONE (bottom right), a pause menu (record, resume, new game, language,
- * quit). Rules and bot: durak_engine.c (move-for-move identical to durak_engine.py).
+ * TAKE (bottom left) and PASS / DONE (bottom right), the side menu (resume, new game, language,
+ * quit, the record). Rules and bot: durak_engine.c (move-for-move identical to durak_engine.py).
  *
  * Controls (durak.py header plan, now with the UISM keys):
  *   jog spin / LEFT / RIGHT  select a card in the hand        push  play the selected card
  *   UP    play the selected card, or end the turn (pass / done) when it cannot be played
- *   DOWN  take the cards                                       BACK / MENU  open the menu
- *   in the menu: spin / UP / DOWN move the focus, push activates, BACK closes the app (back-unhandled)
+ *   DOWN  take the cards                                       MENU / BACK  open the menu
+ *   in the menu: spin / UP / DOWN move the selection, push picks; MENU, LEFT, a tap beside it and BACK close it. After a
+ *   BACK that opened it, BACK closes the app instead (back-unhandled): BACK twice always leaves
  *   touch: tap a card = select, tap the selected card or the table = play (or pass), drag along the hand
  *   = select; the corner buttons; the MENU button.
  *
@@ -65,36 +66,25 @@
 #define BANNER_Y 10
 #define BANNER_W 512
 #define BANNER_H 56
-/* pause menu */
-#define MOD_X 360
-#define MOD_Y 20
-#define MOD_W 560
-#define MOD_H 590
-#define MOD_BTN_X (MOD_X + 50)
-#define MOD_BTN_W (MOD_W - 100)
-#define MOD_BTN_H 96
-#define MOD_BTN_Y0 (MOD_Y + 158)
-#define MOD_BTN_GAP 10
-
 /* ---------------------------------------------------------------- strings (durak.py STRINGS + titles) */
 enum {
     S_CPU, S_ATTACKING, S_DEFENDING, S_TAKING, S_TABLE_READY, S_WAITING_BOT, S_PASS_DONE, S_PASS_SUB,
-    S_TAKE_CARDS, S_TAKE_SUB, S_MENU_BTN, S_MENU_TITLE, S_RESUME, S_NEW_GAME, S_QUIT, S_RECORD, S_WINS,
-    S_LOSSES, S_WIN_RATE, S_LANG_LABEL, S_GAME_WIN, S_GAME_LOSS, S_GAME_DRAW, S_T_YOUR, S_T_BOT, S_T_WON,
+    S_TAKE_CARDS, S_TAKE_SUB, S_MENU_BTN, S_RESUME, S_NEW_GAME, S_QUIT, S_RECORD, S_WINS,
+    S_LOSSES, S_WIN_RATE, S_LANG_LABEL, S_LANG_NAME, S_GAME_WIN, S_GAME_LOSS, S_GAME_DRAW, S_T_YOUR, S_T_BOT, S_T_WON,
     S_T_LOST, S_T_DRAW, S_COUNT
 };
 static const char *const STR_EN[S_COUNT] = {
     "CPU", "ATTACKING", "DEFENDING", "TAKING CARDS", "Your turn \xe2\x80\x94 Select a card and press UP (or tap table)",
-    "Bot is thinking...", "PASS / DONE", "End Turn (UP)", "TAKE CARDS", "Pick Up (DOWN)", "MENU", "PAUSE & MENU",
-    "RESUME GAME", "NEW GAME", "QUIT TO CAR", "PLAYER RECORD", "Wins: %ld", "Losses: %ld", "Win Rate: %ld%%",
-    "Language: ENGLISH", "VICTORY! You won the game!", "DEFEAT! Bot won the game.", "DRAW! Game over.",
+    "Bot is thinking...", "PASS / DONE", "End Turn (UP)", "TAKE CARDS", "Pick Up (DOWN)", "MENU",
+    "Resume Game", "New Game", "Quit to Car", "PLAYER RECORD", "Wins: %ld", "Losses: %ld", "Win Rate: %ld%%",
+    "Language", "English", "VICTORY! You won the game!", "DEFEAT! Bot won the game.", "DRAW! Game over.",
     "Your turn", "Bot's turn", "You won", "You lost", "Draw",
 };
 static const char *const STR_RU[S_COUNT] = {
     "БОТ", "АТАКУЕТЕ", "ЗАЩИТА", "БЕРЁТ КАРТЫ", "Ваш ход — Выберите карту и ВВЕРХ", "Бот думает...",
-    "БИТО / ПАС", "Завершить (ВВЕРХ)", "ВЗЯТЬ", "Забрать (ВНИЗ)", "МЕНЮ", "ПАУЗА И МЕНЮ", "ПРОДОЛЖИТЬ",
-    "НОВАЯ ИГРА", "ВЫХОД В МЕНЮ", "СТАТИСТИКА", "Победы: %ld", "Поражения: %ld", "Победы: %ld%%",
-    "Язык: РУССКИЙ", "ПОБЕДА! Вы выиграли!", "ПОРАЖЕНИЕ! Бот выиграл.", "НИЧЬЯ! Игра окончена.",
+    "БИТО / ПАС", "Завершить (ВВЕРХ)", "ВЗЯТЬ", "Забрать (ВНИЗ)", "МЕНЮ", "Продолжить",
+    "Новая игра", "Выйти", "СТАТИСТИКА", "Победы: %ld", "Поражения: %ld", "Победы: %ld%%",
+    "Язык", "Русский", "ПОБЕДА! Вы выиграли!", "ПОРАЖЕНИЕ! Бот выиграл.", "НИЧЬЯ! Игра окончена.",
     "Ваш ход", "Ход бота", "Вы выиграли", "Вы проиграли", "Ничья",
 };
 
@@ -103,8 +93,8 @@ typedef struct durak_app {
     dk_game g;
     dk_stats stats;
     int sel;                  /* selected card index in the player's hand */
-    int menu;                 /* pause menu open */
-    int menu_focus;           /* 0 resume, 1 new game, 2 language, 3 quit */
+    int menu;                 /* the side menu is open; MENU_BY_BACK: BACK opened it, so BACK again leaves the app */
+    g80_side side;            /* its rows: 0 resume, 1 new game, 2 language, 3 quit */
     char lang[4];             /* "en" / "ru" */
     int bot_timer;            /* pending bot move timer id, 0 = none */
     unsigned bot_ms;
@@ -113,6 +103,11 @@ typedef struct durak_app {
     g80_safety safety;
     char title[64];
 } durak_app;
+
+#define MENU_N 4
+#define MENU_BY_BACK 2
+/* the SDK's side menu in Durak's felt green and gold */
+static const g80_side_style SIDE_STYLE = { 0x0c2114ffu, 0x24402effu, 0xe6bf59ffu, 0x2f9a50ffu, 0x17642effu };
 
 static const char *S(const durak_app *d, int id) { return strcmp(d->lang, "ru") == 0 ? STR_RU[id] : STR_EN[id]; }
 
@@ -331,8 +326,18 @@ static void quit_app(durak_app *d)
     g80_quit(d->a);
 }
 
+static void menu_open(durak_app *d, int how)
+{
+    d->menu = how;
+    d->ptr_down = 0;
+    d->side.style = &SIDE_STYLE;
+    g80_side_open(&d->side, MENU_N);
+    g80_redraw(d->a);
+}
+
 static void menu_activate(durak_app *d, int i)
 {
+    d->side.sel = i;
     switch (i) {
     case 0: d->menu = 0; g80_redraw(d->a); break;
     case 1: new_game(d); break;
@@ -385,15 +390,18 @@ static void on_key(g80_app *a, g80_key key, g80_keystate st, int n, void *ud)
     }
     if (d->menu) {
         switch (key) {
-        case G80_KEY_JOG: case G80_KEY_TUNE:
-            d->menu_focus = ((d->menu_focus + n) % 4 + 4) % 4; g80_redraw(a); break;
-        case G80_KEY_UP: case G80_KEY_LEFT: d->menu_focus = (d->menu_focus + 3) % 4; g80_redraw(a); break;
-        case G80_KEY_DOWN: case G80_KEY_RIGHT: d->menu_focus = (d->menu_focus + 1) % 4; g80_redraw(a); break;
-        case G80_KEY_PUSH: case G80_KEY_TUNE_PUSH: menu_activate(d, d->menu_focus); break;
-        case G80_KEY_MENU: d->menu = 0; g80_redraw(a); break;
-        case G80_KEY_BACK: save_stats(d); save_game(d); g80_back_unhandled(a); break;
+        case G80_KEY_JOG: case G80_KEY_TUNE: g80_side_move(&d->side, H, n); break;
+        case G80_KEY_UP: g80_side_move(&d->side, H, -1); break;
+        case G80_KEY_DOWN: g80_side_move(&d->side, H, 1); break;
+        case G80_KEY_PUSH: case G80_KEY_TUNE_PUSH: menu_activate(d, d->side.sel); break;
+        case G80_KEY_BACK:
+            if (d->menu == MENU_BY_BACK) { save_stats(d); save_game(d); g80_back_unhandled(a); return; }
+            d->menu = 0;
+            break;
+        case G80_KEY_MENU: case G80_KEY_LEFT: d->menu = 0; break;
         default: break;
         }
+        g80_redraw(a);
         return;
     }
     switch (key) {
@@ -403,7 +411,8 @@ static void on_key(g80_app *a, g80_key key, g80_keystate st, int n, void *ud)
     case G80_KEY_PUSH: case G80_KEY_TUNE_PUSH: play_selected(d); break;
     case G80_KEY_UP: do_up(d); break;
     case G80_KEY_DOWN: do_take(d); break;
-    case G80_KEY_BACK: case G80_KEY_MENU: d->menu = 1; d->menu_focus = 0; g80_redraw(a); break;
+    case G80_KEY_BACK: menu_open(d, MENU_BY_BACK); break;
+    case G80_KEY_MENU: menu_open(d, 1); break;
     default: break;
     }
 }
@@ -414,9 +423,13 @@ static void on_pointer(g80_app *a, g80_ptr kind, int x, int y, void *ud)
     durak_app *d = ud;
     int i;
     if (g80_safety_on_pointer(&d->safety, kind, x, y)) return;
+    if (d->menu) {
+        if (g80_side_drag(&d->side, 0, H, kind, x, y)) g80_redraw(a);
+        return;
+    }
     if (kind == G80_PTR_DOWN) { d->ptr_down = 1; d->dragged = 0; return; }
     if (kind == G80_PTR_UP) { d->ptr_down = 0; return; }
-    if (!d->ptr_down || d->menu) return;
+    if (!d->ptr_down) return;
     i = hand_hit(d, x, y);
     if (i >= 0 && i != d->sel) { d->sel = i; d->dragged = 1; g80_redraw(a); }
 }
@@ -430,20 +443,12 @@ static void on_tap(g80_app *a, int x, int y, void *ud)
         return;
     }
     if (d->menu) {
-        if (in_rect(x, y, MOD_X, MOD_Y, MOD_W, MOD_H)) {
-            for (i = 0; i < 4; i++)
-                if (in_rect(x, y, MOD_BTN_X, MOD_BTN_Y0 + i * (MOD_BTN_H + MOD_BTN_GAP), MOD_BTN_W, MOD_BTN_H)) {
-                    d->menu_focus = i;
-                    menu_activate(d, i);
-                    return;
-                }
-        } else {
-            d->menu = 0;
-            g80_redraw(a);
-        }
+        i = g80_side_hit(&d->side, 0, H, x, y);
+        if (i >= 0) menu_activate(d, i);
+        else if (i == G80_SIDE_BESIDE) { d->menu = 0; g80_redraw(a); }
         return;
     }
-    if (in_rect(x, y, MENU_X, MENU_Y, MENU_W, MENU_H)) { d->menu = 1; d->menu_focus = 0; g80_redraw(a); return; }
+    if (in_rect(x, y, MENU_X, MENU_Y, MENU_W, MENU_H)) { menu_open(d, 1); return; }
     if (in_rect(x, y, TAKE_X, BTN_Y, BTN_W, BTN_H)) { do_take(d); return; }
     if (in_rect(x, y, PASS_X, BTN_Y, BTN_W, BTN_H)) { do_pass(d); return; }
     if (x >= 220 && x <= 1060 && y >= ARENA_Y && y < BTN_Y) { do_up(d); return; }
@@ -743,55 +748,22 @@ static void draw_buttons(durak_app *d, cairo_t *cr)
 
 static void draw_menu(durak_app *d, cairo_t *cr)
 {
-    static const double fill[4][3] = { { 0.12, 0.50, 0.22 }, { 0.18, 0.35, 0.65 }, { 0.25, 0.25, 0.35 },
-                                       { 0.65, 0.15, 0.15 } };
-    static const double edge[4][3] = { { 0.4, 0.9, 0.5 }, { 0.4, 0.65, 0.95 }, { 0.7, 0.7, 0.85 }, { 0.95, 0.4, 0.4 } };
-    const int labels[4] = { S_RESUME, S_NEW_GAME, S_LANG_LABEL, S_QUIT };
+    const g80_side_row rows[MENU_N] = {
+        { S(d, S_RESUME), NULL, G80_SIDE_PLAIN, 0 }, { S(d, S_NEW_GAME), NULL, G80_SIDE_PLAIN, 0 },
+        { S(d, S_LANG_LABEL), S(d, S_LANG_NAME), G80_SIDE_PLAIN, 0 }, { S(d, S_QUIT), NULL, G80_SIDE_PLAIN, 0 },
+    };
+    const int rec[3] = { S_WINS, S_LOSSES, S_WIN_RATE };
     long total = d->stats.wins + d->stats.losses + d->stats.draws;
-    long rate = total > 0 ? (long)floor(d->stats.wins * 100.0 / total + 0.5) : 0;
-    char a[64], b[64], c[64], line[256];
+    long val[3] = { d->stats.wins, d->stats.losses, total > 0 ? (long)floor(d->stats.wins * 100.0 / total + 0.5) : 0 };
+    double y = MENU_N * G80_SIDE_ROW + 92;
+    char t[64];
     int i;
 
-    cairo_set_source_rgba(cr, 0, 0, 0, 0.82);
-    cairo_rectangle(cr, 0, 0, W, H);
-    cairo_fill(cr);
-    cards_rrect(cr, MOD_X, MOD_Y, MOD_W, MOD_H, 16);
-    cairo_set_source_rgba(cr, 0.05, 0.12, 0.08, 0.98);
-    cairo_fill_preserve(cr);
-    cairo_set_source_rgba(cr, 0.9, 0.75, 0.35, 0.85);
-    cairo_set_line_width(cr, 2.5);
-    cairo_stroke(cr);
-
-    cairo_set_source_rgb(cr, 1.0, 0.85, 0.35);
-    text_center(cr, G80_FONT_BOLD, 34, 20, MOD_X, MOD_W, MOD_Y + 48, S(d, S_MENU_TITLE));
-
-    cards_rrect(cr, MOD_X + 30, MOD_Y + 64, MOD_W - 60, 80, 10);
-    cairo_set_source_rgba(cr, 0.02, 0.05, 0.03, 0.75);
-    cairo_fill_preserve(cr);
-    cairo_set_source_rgba(cr, 0.9, 0.75, 0.35, 0.4);
-    cairo_set_line_width(cr, 1.0);
-    cairo_stroke(cr);
-    cairo_set_source_rgb(cr, 0.9, 0.75, 0.35);
-    text_center(cr, G80_FONT_BOLD, 20, 14, MOD_X, MOD_W, MOD_Y + 94, S(d, S_RECORD));
-    snprintf(a, sizeof a, S(d, S_WINS), d->stats.wins);
-    snprintf(b, sizeof b, S(d, S_LOSSES), d->stats.losses);
-    snprintf(c, sizeof c, S(d, S_WIN_RATE), rate);
-    snprintf(line, sizeof line, "%s   |   %s   |   %s", a, b, c);
-    cairo_set_source_rgb(cr, 0.95, 0.95, 0.95);
-    text_center(cr, G80_FONT_REGULAR, 26, 16, MOD_X + 36, MOD_W - 72, MOD_Y + 130, line);
-
-    for (i = 0; i < 4; i++) {
-        double y = MOD_BTN_Y0 + i * (MOD_BTN_H + MOD_BTN_GAP);
-        cards_rrect(cr, MOD_BTN_X, y, MOD_BTN_W, MOD_BTN_H, 12);
-        cairo_set_source_rgba(cr, fill[i][0], fill[i][1], fill[i][2], 0.90);
-        cairo_fill_preserve(cr);
-        cairo_set_source_rgba(cr, edge[i][0], edge[i][1], edge[i][2], 0.8);
-        cairo_set_line_width(cr, 2.0);
-        cairo_stroke(cr);
-        cairo_set_source_rgb(cr, 1, 1, 1);
-        text_center(cr, G80_FONT_BOLD, 32, 18, MOD_BTN_X + 10, MOD_BTN_W - 20, y + MOD_BTN_H / 2.0 + 11,
-                    S(d, labels[i]));
-        if (i == d->menu_focus) g80_focus_ring(cr, MOD_BTN_X, y, MOD_BTN_W, MOD_BTN_H, 12);
+    g80_side_draw(cr, &d->side, rows, 0, H);
+    g80_text(cr, G80_FONT_BOLD, 26, G80_SIDE_X + 36, y, SIDE_STYLE.accent, S(d, S_RECORD));
+    for (i = 0; i < 3; i++) {
+        snprintf(t, sizeof t, S(d, rec[i]), val[i]);
+        g80_text(cr, G80_FONT_REGULAR, 32, G80_SIDE_X + 36, y + 56 + i * 48, G80_COL_TEXT, t);
     }
 }
 
